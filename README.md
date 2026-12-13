@@ -148,3 +148,6 @@ The SDK sources in `sdk/` and the build tools in `tools/` come from the [Kiosk S
 This repository follows the upstream project while keeping its plugin identity separate. Pairing is performed by the native Android renderer and is supported on Kiosk Satellite 2026.10.35 and later. The original album readers, download pipeline, shuffle and album ordering, crossfade, slow zoom and date caption behaviour are retained.
 
 The Google Photos shared-album listing currently exposes the photo date and dimensions used by the plugin, but not GPS coordinates. Location captions are therefore not included; they should only be added once a supported source of genuine location metadata is available.
+
+
+Builds run on GitHub Actions. Pushes and pull requests run the Java tests and Android package build. Version tags create a GitHub release with the installable plugin ZIP.
