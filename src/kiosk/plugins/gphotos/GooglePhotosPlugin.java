@@ -223,10 +223,14 @@ public final class GooglePhotosPlugin implements KioskPlugin {
                 int oldWidth = screenWidth, oldHeight = screenHeight;
                 screenWidth = ((Number) width).intValue();
                 screenHeight = ((Number) height).intValue();
-                // The kiosk turned: replace a photo that no longer suits it.
+                // The kiosk turned, or its size has just become available: refresh the layout.
                 Config c = config;
-                if (c != null && (c.matchOrientation || c.pairPortraits) && oldWidth > 0 && oldHeight > 0
-                    && (oldWidth > oldHeight) != (screenWidth > screenHeight)) schedule(0, false);
+                boolean turned = oldWidth > 0 && oldHeight > 0
+                    && (oldWidth > oldHeight) != (screenWidth > screenHeight);
+                boolean firstLandscapeSize = c != null && c.pairPortraits && oldWidth <= 0 && screenWidth > screenHeight;
+                if (c != null && (c.matchOrientation || c.pairPortraits) && (turned || firstLandscapeSize)) {
+                    schedule(0, firstLandscapeSize);
+                }
             }
         });
     }
