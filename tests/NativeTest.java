@@ -35,7 +35,7 @@ public final class NativeTest {
     }
 
     /** A Google album of three photos whose downloads are far beyond the HTML page limit. */
-    static final class FakeHttp implements Http {
+    static class FakeHttp implements Http {
         final List<String> requests = new CopyOnWriteArrayList<>();
         /** Far beyond an HTML page's limit unless a test lowers it. */
         int imageBytes = 900_000;
