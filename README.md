@@ -28,7 +28,7 @@ This fork is separate from the original Community Plugin, so both can remain ins
 ### Manual
 
 1. Open **Settings > Plugin Manager** in Kiosk Satellite and turn on **Enable Plugins**.
-2. Choose **Add plugin**, paste `https://github.com/Coffmad/kiosk-satellite-google-photos` and choose **Preview**.
+2. Choose **Add plugin**, paste `https://github.com/Dosidozi/shared-album-screensaver-paired` and choose **Preview**.
 3. Review the plugin and choose **Trust and install**.
 
 ## Setup
