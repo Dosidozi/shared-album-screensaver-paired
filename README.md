@@ -150,4 +150,4 @@ This repository follows the upstream project while keeping its plugin identity s
 The Google Photos shared-album listing currently exposes the photo date and dimensions used by the plugin, but not GPS coordinates. Location captions are therefore not included; they should only be added once a supported source of genuine location metadata is available.
 
 
-Builds run on GitHub Actions. Pushes and pull requests run the Java tests and Android package build. Version tags create a GitHub release with the installable plugin ZIP.
+Builds run on GitHub Actions. Pushes and pull requests run the Java tests and Android package build. A successful build on `main` publishes a stable GitHub release from the manifest version, attaching the installable plugin ZIP and SHA-256 checksum. Bump the manifest version when preparing a new release.
