@@ -198,7 +198,7 @@ public final class NativeTest {
     static final class PairHttp extends FakeHttp {
         @Override public Response request(String url, String body, String type, Map<String, String> headers, int max) {
             if (url.equals(SHORT)) {
-                String page = "<html><head><link rel=\\"canonical\\" href=\\"https://photos.google.com/share/AF1QipAlbumIdentifier0123456789?key=Sharekey_0123-abc\\">"
+                String page = "<html><head><link rel=\"canonical\" href=\"https://photos.google.com/share/AF1QipAlbumIdentifier0123456789?key=Sharekey_0123-abc\">"
                     + "</head><script>AF_initDataCallback({data:[null,["
                     + item("AF1QipPortraitOne0000000", 3000, 4000) + ","
                     + item("AF1QipPortraitTwo0000000", 3000, 4000) + "]]});</script></html>";
