@@ -1,6 +1,6 @@
-# Shared Album Screensaver for Kiosk Satellite
+# Shared Album Screensaver (Paired) for Kiosk Satellite
 
-A [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) plugin that turns shared photo albums into a screensaver. It works with **Google Photos**, **OneDrive**, **iCloud**, **Dropbox**, **Amazon Photos**, **Flickr**, **Nextcloud** (and ownCloud) and **Synology Photos**. Paste an album's share link, pick **Shared Albums** as the screensaver mode, and photos stream from the album in random order with a smooth crossfade.
+A community fork of [Shared Album Screensaver](https://github.com/Coffmad/kiosk-satellite-google-photos) for [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite), adding side-by-side portrait pairing on landscape displays and custom divider styling. It works with **Google Photos**, **OneDrive**, **iCloud**, **Dropbox**, **Amazon Photos**, **Flickr**, **Nextcloud** (and ownCloud) and **Synology Photos**. Paste an album's share link, pick **Shared Albums** as the screensaver mode, and photos stream from the album in random order with a smooth crossfade.
 
 - Works with albums shared by link. No sign-in, account or API key.
 - Mix albums from different services by pasting more than one link.
@@ -16,18 +16,19 @@ A [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) plugin that tur
 
 ## Installation
 
-### Community Plugins (Recommended)
+### Install this paired fork
 
-Shared Album Screensaver is listed in [Community Plugins](https://kiosksatellite.com/plugins/). Use the button below to open it in your Kiosk Satellite and install it.
+1. In Kiosk Satellite, open **Settings > Plugin Manager** and turn on **Enable Plugins**.
+2. Choose **Add plugin** and paste `https://github.com/Dosidozi/shared-album-screensaver-paired`.
+3. Choose **Preview**, review the permissions, then choose **Trust and install**.
+4. Open **Screensaver > Screensaver mode** and select **Shared Albums (Paired)**.
 
-[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=Coffmad/kiosk-satellite-google-photos)
-
-Or search for `Shared Album Screensaver` in **Settings > Plugin Manager > Browse plugins** in Kiosk Satellite.
+This fork is separate from the original Community Plugin, so both can remain installed. It uses the native renderer introduced in Kiosk Satellite 2026.10.35; on older versions it falls back to the original single-photo layout.
 
 ### Manual
 
 1. Open **Settings > Plugin Manager** in Kiosk Satellite and turn on **Enable Plugins**.
-2. Choose **Add plugin**, paste `https://github.com/Coffmad/kiosk-satellite-google-photos` and choose **Preview**.
+2. Choose **Add plugin**, paste `https://github.com/Dosidozi/shared-album-screensaver-paired` and choose **Preview**.
 3. Review the plugin and choose **Trust and install**.
 
 ## Setup
@@ -55,7 +56,7 @@ The plugin subpage shows how many photos were found, or why an album could not b
 | --- | --- |
 | Shared album links | One or more share links from any supported service, separated by spaces |
 | Check album for new photos every | How often the album list is downloaded again, 1 to 48 hours |
-| Only photos that match the screen | Shows vertical photos only on a portrait screen and horizontal photos only on a landscape screen. Square photos show on both. When the kiosk is turned, the next screensaver start picks up the new orientation. If no photo in the album matches, every photo shows. Off by default |
+| Only photos that match the screen | Shows vertical photos only on a portrait screen and horizontal photos only on a landscape screen. Pairing keeps portrait photos available on landscape screens. |
 
 **Timing**
 
@@ -77,6 +78,14 @@ The plugin subpage shows how many photos were found, or why an album could not b
 | Crop at most | With Fill screen, a photo that would lose more than this share of its picture shows whole on a blurred background instead. Default 30%, which fills the screen with ordinary 4:3 and 3:2 photos but keeps panoramas whole. 100% always crops |
 | Keep in view when cropping | **Center**, **Upper part** or **Top**. Upper part keeps heads in frame when a tall photo fills a wide screen |
 | Plain background color | Color around photos set to plain background |
+
+**Portrait pairing**
+
+| Setting | What it does |
+| --- | --- |
+| Pair portrait photos | Shows two portrait photos side by side on landscape screens. Enabled by default. |
+| Divider colour | Custom colour for the separator between the photos. |
+| Divider thickness | 0 to 12 dp; zero hides the divider. |
 
 **Display**
 
@@ -132,3 +141,13 @@ The SDK sources in `sdk/` and the build tools in `tools/` come from the [Kiosk S
 ## License
 
 [Apache-2.0](LICENSE). Kiosk Satellite has its own application license. Google Photos, OneDrive, iCloud, Dropbox, Amazon Photos, Flickr, Nextcloud, ownCloud and Synology are trademarks of their owners. This plugin is not affiliated with or endorsed by any of them.
+
+
+## This fork
+
+This repository follows the upstream project while keeping its plugin identity separate. Pairing is performed by the native Android renderer and is supported on Kiosk Satellite 2026.10.35 and later. The original album readers, download pipeline, shuffle and album ordering, crossfade, slow zoom and date caption behaviour are retained.
+
+The Google Photos shared-album listing currently exposes the photo date and dimensions used by the plugin, but not GPS coordinates. Location captions are therefore not included; they should only be added once a supported source of genuine location metadata is available.
+
+
+Builds run on GitHub Actions. Pushes and pull requests run the Java tests and Android package build. Version tags create a GitHub release with the installable plugin ZIP.

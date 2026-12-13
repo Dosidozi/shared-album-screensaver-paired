@@ -50,6 +50,18 @@ final class Slides {
         @Override public Album.Photo photo() { return photo; }
     }
 
+    /** Two portrait frames presented together as one slideshow slide. */
+    static final class PairFrame implements Frame {
+        final Frame first;
+        final Frame second;
+        PairFrame(Frame first, Frame second) {
+            if (first == null || second == null) throw new IllegalArgumentException("A pair needs two photos");
+            this.first = first;
+            this.second = second;
+        }
+        @Override public Album.Photo photo() { return first.photo(); }
+    }
+
     /** One photo as it appears in a document. */
     static final class Shot {
         final Image image;
@@ -76,9 +88,17 @@ final class Slides {
         final int focusY;
         /** #RRGGBB behind photos that do not fill the screen. */
         final String background;
+        final String dividerColor;
+        /** Divider width in density-independent pixels; zero hides it. */
+        final float dividerWidth;
 
         Style(boolean crossfade, double fadeSeconds, boolean zoom, double zoomAmount, double intervalSeconds,
               int focusY, String background) {
+            this(crossfade, fadeSeconds, zoom, zoomAmount, intervalSeconds, focusY, background, "#FFFFFF", 3f);
+        }
+
+        Style(boolean crossfade, double fadeSeconds, boolean zoom, double zoomAmount, double intervalSeconds,
+              int focusY, String background, String dividerColor, float dividerWidth) {
             this.crossfade = crossfade;
             this.fadeSeconds = fadeSeconds;
             this.zoom = zoom;
@@ -86,6 +106,8 @@ final class Slides {
             this.intervalSeconds = intervalSeconds;
             this.focusY = focusY;
             this.background = background != null && background.matches("#[0-9a-fA-F]{6}") ? background : "#000000";
+            this.dividerColor = dividerColor != null && dividerColor.matches("#[0-9a-fA-F]{6}") ? dividerColor : "#FFFFFF";
+            this.dividerWidth = Float.isFinite(dividerWidth) ? Math.max(0f, Math.min(12f, dividerWidth)) : 3f;
         }
     }
 

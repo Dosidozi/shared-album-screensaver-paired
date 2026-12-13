@@ -128,58 +128,99 @@ final class SlideshowView extends View implements Native.Display {
 
     private void drawLayer(Canvas canvas, Native.Layer layer, Slides.Style style, int background, int alpha,
                            long now, int width, int height) {
-        Native.Picture picture = layer.picture;
-        if (picture.bitmap == null || alpha <= 0) return;
-        // Each photo brings its own background, so an incoming photo covers the previous one completely.
+        if (layer.secondPicture == null) {
+            drawPhoto(canvas, layer.picture, layer.fit, layer.caption, style, background, alpha,
+                now, layer.start, 0, 0, width, height);
+            return;
+        }
+
+        float divider = Math.min(width, style.dividerWidth * getResources().getDisplayMetrics().density);
+        float leftWidth = (width - divider) / 2f;
+        float rightStart = leftWidth + divider;
+        drawPhoto(canvas, layer.picture, layer.fit, layer.caption, style, background, alpha,
+            now, layer.start, 0, 0, leftWidth, height);
+        drawPhoto(canvas, layer.secondPicture, layer.secondFit, layer.secondCaption, style, background, alpha,
+            now, layer.start, rightStart, 0, width, height);
+
+        if (divider > 0) {
+            fillPaint.setColor(background);
+            fillPaint.setAlpha(alpha);
+            canvas.drawRect(leftWidth, 0, rightStart, height, fillPaint);
+            fillPaint.setColor(parse(style.dividerColor));
+            fillPaint.setAlpha(alpha);
+            canvas.drawRect(leftWidth, 0, rightStart, height, fillPaint);
+        }
+    }
+
+    /** Draw a photo inside one panel. The same routine handles full-screen and paired layouts. */
+    private void drawPhoto(Canvas canvas, Native.Picture picture, Slides.Fit fit, String caption,
+                           Slides.Style style, int background, int alpha, long now, long start,
+                           float left, float top, float right, float bottom) {
+        if (picture == null || picture.bitmap == null || alpha <= 0 || right <= left || bottom <= top) return;
+
         fillPaint.setColor(background);
         fillPaint.setAlpha(alpha);
-        canvas.drawRect(0, 0, width, height, fillPaint);
-        if (layer.fit == Slides.Fit.BLUR && picture.blurred != null) {
-            // The blurred copy covers the screen, enlarged a fifth so its soft edges stay out of view.
-            cover(picture.blurred.getWidth(), picture.blurred.getHeight(), width, height, 50);
+        canvas.drawRect(left, top, right, bottom, fillPaint);
+
+        float panelWidth = right - left;
+        float panelHeight = bottom - top;
+        float centreX = (left + right) / 2f;
+        float centreY = (top + bottom) / 2f;
+        if (fit == Slides.Fit.BLUR && picture.blurred != null) {
+            cover(picture.blurred.getWidth(), picture.blurred.getHeight(), left, top, right, bottom, 50);
             canvas.save();
-            canvas.scale(1.2f, 1.2f, width / 2f, height / 2f);
+            canvas.clipRect(left, top, right, bottom);
+            canvas.scale(1.2f, 1.2f, centreX, centreY);
             blurPaint.setAlpha(alpha);
             canvas.drawBitmap(picture.blurred, null, rect, blurPaint);
             canvas.restore();
         }
-        if (layer.fit == Slides.Fit.FILL) cover(picture.width, picture.height, width, height, style.focusY);
-        else contain(picture.width, picture.height, width, height);
+
+        if (fit == Slides.Fit.FILL) cover(picture.width, picture.height, left, top, right, bottom, style.focusY);
+        else contain(picture.width, picture.height, left, top, right, bottom);
+
         canvas.save();
+        canvas.clipRect(left, top, right, bottom);
         if (style.zoom) {
-            float scale = (float) (1 + style.zoomAmount * clamp((now - layer.start) / zoomMillis(style)));
-            canvas.scale(scale, scale, width * picture.originX / 100f, height * picture.originY / 100f);
+            float scale = (float) (1 + style.zoomAmount * clamp((now - start) / zoomMillis(style)));
+            canvas.scale(scale, scale,
+                left + panelWidth * picture.originX / 100f,
+                top + panelHeight * picture.originY / 100f);
         }
         photoPaint.setAlpha(alpha);
         canvas.drawBitmap(picture.bitmap, null, rect, photoPaint);
         canvas.restore();
-        if (!layer.caption.isEmpty()) drawCaption(canvas, layer.caption, alpha, width, height);
+
+        if (!caption.isEmpty()) drawCaption(canvas, caption, alpha, left, top, right, bottom);
     }
 
-    /** The photo scaled to cover the screen, cropped around focusY: 0 keeps the top, 50 the middle. */
-    private void cover(int photoWidth, int photoHeight, int width, int height, int focusY) {
-        float scale = Math.max((float) width / photoWidth, (float) height / photoHeight);
+    /** The photo scaled to cover its panel, cropped around focusY: 0 keeps the top, 50 the middle. */
+    private void cover(int photoWidth, int photoHeight, float left, float top, float right, float bottom, int focusY) {
+        float panelWidth = right - left, panelHeight = bottom - top;
+        float scale = Math.max(panelWidth / photoWidth, panelHeight / photoHeight);
         float w = photoWidth * scale, h = photoHeight * scale;
-        float left = (width - w) / 2, top = (height - h) * focusY / 100f;
-        rect.set(left, top, left + w, top + h);
+        float x = left + (panelWidth - w) / 2f, y = top + (panelHeight - h) * focusY / 100f;
+        rect.set(x, y, x + w, y + h);
     }
 
-    /** The whole photo, centered. */
-    private void contain(int photoWidth, int photoHeight, int width, int height) {
-        float scale = Math.min((float) width / photoWidth, (float) height / photoHeight);
+    /** The whole photo, centred inside its panel. */
+    private void contain(int photoWidth, int photoHeight, float left, float top, float right, float bottom) {
+        float panelWidth = right - left, panelHeight = bottom - top;
+        float scale = Math.min(panelWidth / photoWidth, panelHeight / photoHeight);
         float w = photoWidth * scale, h = photoHeight * scale;
-        float left = (width - w) / 2, top = (height - h) / 2;
-        rect.set(left, top, left + w, top + h);
+        float x = left + (panelWidth - w) / 2f, y = top + (panelHeight - h) / 2f;
+        rect.set(x, y, x + w, y + h);
     }
 
-    /** Bottom right, like the HTML renderer: 2.6% of the short side, 3% in from the edges, with a soft shadow. */
-    private void drawCaption(Canvas canvas, String caption, int alpha, int width, int height) {
-        float unit = Math.min(width, height) / 100f;
+    /** Bottom right of each panel: 2.6% of its short side, 3% in from the edges, with a soft shadow. */
+    private void drawCaption(Canvas canvas, String caption, int alpha,
+                             float left, float top, float right, float bottom) {
+        float unit = Math.min(right - left, bottom - top) / 100f;
         captionPaint.setTextSize(2.6f * unit);
         captionPaint.setShadowLayer(1.5f * unit, 0, 0, Color.BLACK);
         captionPaint.setAlpha((int) (alpha * 0.85f));
         float textWidth = captionPaint.measureText(caption);
-        canvas.drawText(caption, width - 3 * unit - textWidth, height - 3 * unit - captionPaint.descent(), captionPaint);
+        canvas.drawText(caption, right - 3 * unit - textWidth, bottom - 3 * unit - captionPaint.descent(), captionPaint);
     }
 
     private void drawMessage(Canvas canvas, Native.Scene message, int width, int height) {
