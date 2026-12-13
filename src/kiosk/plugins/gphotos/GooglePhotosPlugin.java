@@ -563,10 +563,6 @@ public final class GooglePhotosPlugin implements KioskPlugin {
     static final double[][] KEEP_QUALITY = {{1, 0}, {0.8, 0}, {0.64, 0}, {0.51, 0}, {0.41, 0}, {0.33, 0}};
     static final double[][] KEEP_RESOLUTION = {{1, 0}, {1, 75}, {1, 65}, {1, 55}, {0.8, 55}, {0.64, 55}, {0.51, 55}, {0.41, 55}};
 
-    /**
-     * Downloads a photo sized for this screen. A photo too large for KS's page limit is requested again
-     * smaller, or at lower quality when the user chose that. iCloud photos are shrunk on the device instead.
-     */
     /** Downloads one photo and, when possible, a suitable portrait partner. */
     private Slides.Frame downloadSlide(Album.Photo photo, Config c) throws IOException {
         Slides.Frame first = download(photo, c);
@@ -615,9 +611,13 @@ public final class GooglePhotosPlugin implements KioskPlugin {
     }
 
     static boolean isPortrait(Album.Photo photo) {
-        return photo != null && photo.width > 0 && photo.height > photo.width;
+        return photo != null && photo.width > 0 && photo.height > photo.width * (1 + SQUARE);
     }
 
+    /**
+     * Downloads a photo sized for this screen. A photo too large for KS's page limit is requested again
+     * smaller, or at lower quality when the user chose that. iCloud photos are shrunk on the device instead.
+     */
     private Slides.Frame download(Album.Photo photo, Config c) throws IOException {
         int[] box = box(c.maxSize);
         int width = box[0], height = box[1];
