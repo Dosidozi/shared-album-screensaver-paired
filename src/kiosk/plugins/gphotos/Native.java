@@ -38,17 +38,28 @@ final class Native {
         @Override public Album.Photo photo() { return photo; }
     }
 
-    /** One photo as it appears on screen. Start is when it first showed, which drives its slow zoom. */
+    /** One slide, containing either a single photo or two portrait photos side by side. */
     static final class Layer {
         final Picture picture;
+        final Picture secondPicture;
         final Slides.Fit fit;
+        final Slides.Fit secondFit;
         final String caption;
+        final String secondCaption;
         final long start;
 
         Layer(Picture picture, Slides.Fit fit, String caption, long start) {
+            this(picture, null, fit, null, caption, "", start);
+        }
+
+        Layer(Picture picture, Picture secondPicture, Slides.Fit fit, Slides.Fit secondFit,
+              String caption, String secondCaption, long start) {
             this.picture = picture;
+            this.secondPicture = secondPicture;
             this.fit = fit;
+            this.secondFit = secondFit;
             this.caption = caption == null ? "" : caption;
+            this.secondCaption = secondCaption == null ? "" : secondCaption;
             this.start = start;
         }
     }

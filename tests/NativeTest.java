@@ -123,6 +123,7 @@ public final class NativeTest {
         java.util.Locale.setDefault(java.util.Locale.US);
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
         nativeSlideshow();
+        portraitPairing();
         fallbackOnOlderHosts();
         screenKeepsLatestScene();
         System.out.println("NativeTest passed");
@@ -192,6 +193,45 @@ public final class NativeTest {
         } finally {
             plugin.stop();
         }
+    }
+
+    static final class PairHttp extends FakeHttp {
+        @Override public Response request(String url, String body, String type, Map<String, String> headers, int max) {
+            if (url.equals(SHORT)) {
+                String page = "<html><head><link rel=\\"canonical\\" href=\\"https://photos.google.com/share/AF1QipAlbumIdentifier0123456789?key=Sharekey_0123-abc\\">"
+                    + "</head><script>AF_initDataCallback({data:[null,["
+                    + item("AF1QipPortraitOne0000000", 3000, 4000) + ","
+                    + item("AF1QipPortraitTwo0000000", 3000, 4000) + "]]});</script></html>";
+                return new Response(200, "https://photos.google.com/share/AF1QipAlbumIdentifier0123456789?key=Sharekey_0123-abc",
+                    page.getBytes(StandardCharsets.UTF_8));
+            }
+            return super.request(url, body, type, headers, max);
+        }
+    }
+
+    static void portraitPairing() throws Exception {
+        PairHttp http = new PairHttp();
+        FakeDecoder decoder = new FakeDecoder();
+        Host host = new Host();
+        Map<String, Object> pairSettings = settings(SHORT);
+        pairSettings.put("order", "Album order");
+        pairSettings.put("dividerColor", "#FF00FF");
+        pairSettings.put("dividerWidth", 5);
+        GooglePhotosPlugin plugin = new GooglePhotosPlugin(http, new SourcesTest.FakeShrinker(), decoder);
+        try {
+            plugin.start(host, pairSettings);
+            Native.Screen screen = screenOf(host.factory);
+            Recorder view = new Recorder();
+            screen.attach(view);
+            await(() -> view.last() != null && !view.last().isMessage()
+                && view.last().current.secondPicture != null, "Two portrait photos paired on a landscape screen");
+            Native.Layer pair = view.last().current;
+            check("AF1QipPortraitOne0000000".equals(pair.picture.photo.id), "First portrait stays in album order");
+            check("AF1QipPortraitTwo0000000".equals(pair.secondPicture.photo.id), "Second portrait follows it");
+            check("#FF00FF".equals(view.last().style.dividerColor) && view.last().style.dividerWidth == 5f,
+                "Custom divider settings reach the native renderer");
+            check(decoder.calls.size() >= 2, "Both portrait images are downloaded and decoded");
+        } finally { plugin.stop(); }
     }
 
     static void fallbackOnOlderHosts() throws Exception {

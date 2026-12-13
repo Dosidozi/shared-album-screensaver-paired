@@ -26,9 +26,9 @@ import me.jxl.kiosk.plugins.PluginHost;
  */
 public final class GooglePhotosPlugin implements KioskPlugin {
     static final String KEY = "photos";
-    static final String TITLE = "Shared Albums";
+    static final String TITLE = "Shared Albums (Paired)";
     // The screensaver.view value while this renderer is on screen.
-    static final String MODE = "plugin:google-photos-screensaver:" + KEY;
+    static final String MODE = "plugin:shared-album-screensaver-paired:" + KEY;
     private static final String UNKNOWN = "?";
     private static final long MINUTE = 60_000L;
     /** Photos within this share of square suit either screen orientation. */
@@ -63,6 +63,9 @@ public final class GooglePhotosPlugin implements KioskPlugin {
         final String date;
         final int maxSize;
         final boolean reduceQuality;
+        final boolean pairPortraits;
+        final String dividerColor;
+        final float dividerWidth;
 
         Config(Map<String, Object> settings) {
             links = String.join(" ", Album.links(string(settings.get("albumLinks"), "")));
@@ -84,20 +87,26 @@ public final class GooglePhotosPlugin implements KioskPlugin {
             date = DATE_MONTH.equals(dates) || DATE_FULL.equals(dates) ? (String) dates : "";
             maxSize = "1280 px".equals(settings.get("maxSize")) ? 1280 : "2560 px".equals(settings.get("maxSize")) ? 2560 : 1920;
             reduceQuality = REDUCE_QUALITY.equals(settings.get("oversize"));
+            pairPortraits = !Boolean.FALSE.equals(settings.get("pairPortraits"));
+            dividerColor = string(settings.get("dividerColor"), "#FFFFFF");
+            dividerWidth = (float) number(settings.get("dividerWidth"), 3, 0, 12);
         }
 
         Slides.Style style() {
-            return new Slides.Style(crossfade, fadeSeconds, zoom, zoomAmount, intervalMs / 1000.0, focusY, background);
+            return new Slides.Style(crossfade, fadeSeconds, zoom, zoomAmount, intervalMs / 1000.0,
+                focusY, background, dividerColor, dividerWidth);
         }
 
         /** Settings that change how photos are downloaded, so a prefetched photo can be reused. */
         String sizing() {
-            return horizontalFit + "|" + verticalFit + "|" + cropLimit + "|" + crossfade + "|" + maxSize + "|" + reduceQuality;
+            return horizontalFit + "|" + verticalFit + "|" + cropLimit + "|" + crossfade + "|" + maxSize
+                + "|" + reduceQuality + "|" + pairPortraits;
         }
 
         private String key() {
             return links + "|" + refreshMs + "|" + matchOrientation + "|" + intervalMs + "|" + shuffle + "|" + fadeSeconds + "|" + zoom + "|"
-                + zoomAmount + "|" + focusY + "|" + background + "|" + date + "|" + sizing();
+                + zoomAmount + "|" + focusY + "|" + background + "|" + date + "|" + dividerColor + "|"
+                + dividerWidth + "|" + sizing();
         }
 
         @Override public boolean equals(Object other) { return other instanceof Config && key().equals(((Config) other).key()); }
@@ -216,7 +225,7 @@ public final class GooglePhotosPlugin implements KioskPlugin {
                 screenHeight = ((Number) height).intValue();
                 // The kiosk turned: replace a photo that no longer suits it.
                 Config c = config;
-                if (c != null && c.matchOrientation && oldWidth > 0 && oldHeight > 0
+                if (c != null && (c.matchOrientation || c.pairPortraits) && oldWidth > 0 && oldHeight > 0
                     && (oldWidth > oldHeight) != (screenWidth > screenHeight)) schedule(0, false);
             }
         });
@@ -395,7 +404,7 @@ public final class GooglePhotosPlugin implements KioskPlugin {
         for (int attempt = 0; image == null && attempt < 4; attempt++) {
             photo = pick(c);
             try {
-                image = download(photo, c);
+                image = downloadSlide(photo, c);
             } catch (IOException | IllegalArgumentException failed) {
                 error = failed instanceof IOException ? (IOException) failed : new IOException(failed.getMessage(), failed);
             }
@@ -403,8 +412,8 @@ public final class GooglePhotosPlugin implements KioskPlugin {
         if (image == null) throw error != null ? error : new IOException("No photo could be downloaded");
         long now = System.currentTimeMillis();
         if (nativeMode) {
-            Native.Layer previous = shown == null ? null : layer((Native.Picture) shown, shownAt, c);
-            screen.show(Native.Scene.photo(previous, layer((Native.Picture) image, now, c), now, c.style()));
+            Native.Layer previous = shown == null ? null : layer(shown, shownAt, c);
+            screen.show(Native.Scene.photo(previous, layer(image, now, c), now, c.style()));
         } else {
             publish(Slides.slide(shown == null ? null : shot((Slides.Image) shown, c), (now - shownAt) / 1000.0,
                 shot((Slides.Image) image, c), c.style()));
@@ -412,7 +421,8 @@ public final class GooglePhotosPlugin implements KioskPlugin {
         shown = image;
         shownAt = now;
         showing = true;
-        lastPhotoId = photo.id;
+        lastPhotoId = image instanceof Slides.PairFrame
+            ? ((Slides.PairFrame) image).second.photo().id : photo.id;
         prefetch(c);
     }
 
@@ -420,7 +430,7 @@ public final class GooglePhotosPlugin implements KioskPlugin {
     private void redraw(Config c) {
         if (nativeMode) {
             // The photo keeps its zoom progress. Only the display settings change.
-            screen.show(Native.Scene.photo(null, layer((Native.Picture) shown, shownAt, c), shownAt, c.style()));
+            screen.show(Native.Scene.photo(null, layer(shown, shownAt, c), shownAt, c.style()));
         } else {
             publish(Slides.slide(null, (System.currentTimeMillis() - shownAt) / 1000.0, shot((Slides.Image) shown, c), c.style()));
         }
@@ -430,7 +440,17 @@ public final class GooglePhotosPlugin implements KioskPlugin {
         return new Slides.Shot(image, fitFor(image.photo, c), caption(image.photo, c));
     }
 
-    private Native.Layer layer(Native.Picture picture, long start, Config c) {
+    private Native.Layer layer(Slides.Frame frame, long start, Config c) {
+        if (frame instanceof Slides.PairFrame && pairingActive(c)) {
+            Slides.PairFrame pair = (Slides.PairFrame) frame;
+            Native.Picture first = (Native.Picture) pair.first;
+            Native.Picture second = (Native.Picture) pair.second;
+            return new Native.Layer(first, second,
+                fitFor(first.photo, c), fitFor(second.photo, c),
+                caption(first.photo, c), caption(second.photo, c), start);
+        }
+        Native.Picture picture = (Native.Picture) (frame instanceof Slides.PairFrame
+            ? ((Slides.PairFrame) frame).first : frame);
         return new Native.Layer(picture, fitFor(picture.photo, c), caption(picture.photo, c), start);
     }
 
@@ -466,7 +486,7 @@ public final class GooglePhotosPlugin implements KioskPlugin {
         if (photos.size() < 2 || stopped) return;
         Album.Photo photo = pick(c);
         try {
-            prefetched = download(photo, c);
+            prefetched = downloadSlide(photo, c);
             prefetchedPhoto = photo;
             prefetchedSizing = sizing(c);
         } catch (IOException | IllegalArgumentException skipped) {
@@ -516,7 +536,10 @@ public final class GooglePhotosPlugin implements KioskPlugin {
 
     private Boolean screenOrientation(Config c) {
         int w = screenWidth, h = screenHeight;
-        return !c.matchOrientation || w <= 0 || h <= 0 || w == h ? null : w > h;
+        // Pairing needs portrait photos to remain eligible on a landscape screen, even when
+        // the match-orientation filter is enabled.
+        boolean pairing = pairingActive(c);
+        return !c.matchOrientation || pairing || w <= 0 || h <= 0 || w == h ? null : w > h;
     }
 
     /** Whether a photo suits the orientation. Square photos and unknown sizes suit both. */
@@ -544,6 +567,57 @@ public final class GooglePhotosPlugin implements KioskPlugin {
      * Downloads a photo sized for this screen. A photo too large for KS's page limit is requested again
      * smaller, or at lower quality when the user chose that. iCloud photos are shrunk on the device instead.
      */
+    /** Downloads one photo and, when possible, a suitable portrait partner. */
+    private Slides.Frame downloadSlide(Album.Photo photo, Config c) throws IOException {
+        Slides.Frame first = download(photo, c);
+        Album.Photo partner = pickPartner(photo, c);
+        if (partner == null) return first;
+        try {
+            return new Slides.PairFrame(first, download(partner, c));
+        } catch (IOException | IllegalArgumentException unavailable) {
+            // Do not lose a photo just because its partner could not be downloaded.
+            if (c.shuffle) {
+                int index = indexOf(partner.id);
+                if (index >= 0 && !bag.contains(index)) bag.add(index);
+            } else {
+                position = indexOf(photo.id);
+            }
+            return first;
+        }
+    }
+
+    private Album.Photo pickPartner(Album.Photo first, Config c) {
+        if (!pairingActive(c) || !isPortrait(first)) return null;
+
+        if (!c.shuffle) {
+            if (photos.size() < 2) return null;
+            int next = (position + 1) % photos.size();
+            if (next != indexOf(first.id) && isPortrait(photos.get(next))) {
+                position = next;
+                return photos.get(next);
+            }
+            return null;
+        }
+
+        // The shuffle bag is random already. Take its next portrait without discarding landscape photos.
+        for (int i = bag.size() - 1; i >= 0; i--) {
+            Album.Photo candidate = photos.get(bag.get(i));
+            if (isPortrait(candidate)) {
+                bag.remove(i);
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private boolean pairingActive(Config c) {
+        return nativeMode && c.pairPortraits && screenWidth > screenHeight;
+    }
+
+    static boolean isPortrait(Album.Photo photo) {
+        return photo != null && photo.width > 0 && photo.height > photo.width;
+    }
+
     private Slides.Frame download(Album.Photo photo, Config c) throws IOException {
         int[] box = box(c.maxSize);
         int width = box[0], height = box[1];
